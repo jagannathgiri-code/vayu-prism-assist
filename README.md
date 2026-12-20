@@ -1,4 +1,4 @@
-# VaYu Prism Assist v1.01
+# VaYu Prism Assist v1.02
 
 Offline help desk for the VaYu Prism360 EA, for Chrome or Safari on your Mac.
 It answers questions only from your own Prism360 knowledge base file, using an
@@ -99,7 +99,7 @@ never put the plain `.md` in the repository.
 - **Browse KB**: every section, with a filter box.
 - **Copy for Claude** copies the question and its extracts, ready to paste into
   a Claude chat when you want the answer checked against the EA code.
-- Settings → Answers: number of extracts (default 6), answer length, and AI
+- Settings → Answers: number of extracts (default 8), answer length (default Long), AI memory (default 8K), answer length, and AI
   memory (context).
 
 **New knowledge base build:** Settings → **Load / replace…** and pick the new

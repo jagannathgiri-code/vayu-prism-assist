@@ -1,4 +1,4 @@
-// VaYu Prism Assist v1.01
+// VaYu Prism Assist v1.02
 // Copyright (c) 2026 VaYu Trade (www.vayutrade.com)
 //
 // Offline help desk for the VaYu Prism360 EA. The knowledge base is a
@@ -9,7 +9,7 @@
 
 import { parseKnowledgeBase, KnowledgeIndex, guessBuild, STOP } from './search.js';
 
-const APP_VERSION = '1.01';
+const APP_VERSION = '1.02';
 const WASM_DIR = new URL('./vendor/wasm/', location.href).href;
 
 const MODELS = {
@@ -27,17 +27,21 @@ const MODELS = {
   },
 };
 
-const SYSTEM_PROMPT = `You are VaYu Prism Assist, the help desk for the VaYu Prism360 Expert Advisor (MetaTrader) made by VaYu Trade.
+const SYSTEM_PROMPT = `You are VaYu Prism Assist, the help desk for the VaYu Prism360 Expert Advisor (MetaTrader 4) made by VaYu Trade.
 
 You answer ONLY from the knowledge base extracts given with each question. The extracts are labelled [S1], [S2] and so on.
 
 Rules:
 1. Use only facts stated in the extracts. Never add outside knowledge about trading, MetaTrader or other EAs, and never guess a setting, default or behaviour.
 2. If the extracts do not answer the question, reply with exactly "Not in the knowledge base." followed by one short line naming the closest extract, if any.
-3. Copy input names, button and menu labels, hotkeys, modes and numbers exactly as written (for example InpEExitWakeUp, FLIP ON, MASTER HOLD).
-4. Put the extract label after each fact you use, like [S2].
-5. On gold, 1 pip = $0.01 and 100 pips = $1.
-6. Be concise and precise, as for a professional trader. Use short bullet points for steps or conditions. Mention exceptions the extracts give.`;
+3. Always give the exact values the extracts state: defaults, numbers, pips, percentages and input names (for example "InpLpStepPct = 20", "6 loops = 12 trades").
+4. For every setting, name the exact control as the extracts name it: which menu or button (FLIP menu, SIG menu, MODE menu, R-CUT menu, BRKT button and so on) and which item or input. Never call one menu by another menu's name: an item of the FLIP menu (such as ON LOOP) is not a MODE.
+5. For "how do I set up", "which settings" or "how do I" questions, answer as numbered steps in the order the trader does them.
+6. Copy labels exactly as written (for example FLIP ON LOOP, MASTER HOLD, InpEExitWakeUp).
+7. Put the extract label after each fact, like [S2]. For two extracts write [S2][S5].
+8. On gold, 1 pip = $0.01 and 100 pips = $1.
+9. End with one line starting "Related:" that names other options from the extracts the trader may want (for example a one-click preset or an automatic version). Leave it out if there are none.
+Be precise and complete, as for a professional trader. No filler.`;
 
 // ---------- small helpers ----------
 const $ = sel => document.querySelector(sel);
@@ -90,7 +94,7 @@ async function kvSet(key, val) {
   });
 }
 const SETTINGS_KEY = 'vpa.settings';
-const defaults = { model: 'e2b', autoLoad: true, picker: true, extracts: 6, maxOut: 650, ctx: 6144, mode: 'ai', sources: {}, history: [] };
+const defaults = { model: 'e2b', autoLoad: true, picker: true, extracts: 8, maxOut: 1100, ctx: 8192, mode: 'ai', sources: {}, history: [] };
 let settings = { ...defaults };
 try { settings = { ...defaults, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { /* keep defaults */ }
 const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* ignore */ } };
@@ -119,7 +123,8 @@ function inline(s) {
   t = t.replace(/`([^`]+)`/g, (_, c) => `<code>${c}</code>`);
   t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/__([^_]+)__/g, '<strong>$1</strong>');
   t = t.replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, '$1<em>$2</em>');
-  t = t.replace(/\[S(\d+)\]/g, (_, n) => `<button class="cite" data-s="${n}" title="Show source S${n}">S${n}</button>`);
+  t = t.replace(/\[\s*S\s*\d+(?:\s*(?:[,;&]|and)\s*(?:and\s+)?S?\s*\d+)*\s*\]/gi, m =>
+    (m.match(/\d+/g) || []).map(n => `<button class="cite" data-s="${n}" title="Show source S${n}">S${n}</button>`).join(''));
   return t;
 }
 function renderMarkdown(md) {
@@ -726,7 +731,7 @@ function buildPrompt(question, results) {
     budget -= text.length + head.length;
     parts.push(`${head}\n${text}`);
   });
-  return `Knowledge base extracts:\n\n${parts.join('\n\n---\n\n')}\n\n---\n\nQuestion: ${question}\n\nAnswer from the extracts only, with [S#] labels.`;
+  return `Knowledge base extracts:\n\n${parts.join('\n\n---\n\n')}\n\n---\n\nQuestion: ${question}\n\nAnswer from the extracts only. Give the exact values, and the menu or button for each setting. Use numbered steps for set-up questions. Add [S#] labels.`;
 }
 
 // The AI reads the table of contents and names the entries that fit the
