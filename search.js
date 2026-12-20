@@ -49,12 +49,34 @@ const SYNONYMS = {
   delete: ['deleted', 'remove', 'cancel'],
   cancel: ['delete', 'esc'],
   filter: ['filters'],
+  // How traders say it vs how the knowledge base names it
+  flip: ['loop', 'reverse', 'reversal'],
+  round: ['loop', 'cycle'],
+  cycle: ['loop', 'round'],
+  loop: ['cycle'],
+  recovery: ['loop', 'cycle'],
+  martingale: ['loop', 'lot', 'step'],
+  increase: ['grow', 'step', 'bigger'],
+  grow: ['increase', 'step'],
+  double: ['step', 'grow'],
+  line: ['w', 'e', 'level'],
+  level: ['line'],
+  box: ['g', 'range'],
+  range: ['box'],
+  target: ['tp'],
+  profit: ['tp'],
+  stop: ['sl'],
+  protect: ['protection', 'lock'],
+  setup: ['setting', 'start'],
+  start: ['setup'],
+  why: ['reason'],
+  wait: ['block', 'resume'],
 };
 
 function stem(w) {
   if (w.length > 5 && w.endsWith('ing')) return w.slice(0, -3);
   if (w.length > 4 && w.endsWith('ies')) return w.slice(0, -3) + 'y';
-  if (w.length > 4 && w.endsWith('es') && !w.endsWith('ses')) return w.slice(0, -2);
+  if (w.length > 4 && /(ss|x|z|ch|sh)es$/.test(w)) return w.slice(0, -2);
   if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) return w.slice(0, -1);
   if (w.length > 5 && w.endsWith('ed')) return w.slice(0, -2);
   return w;
@@ -207,6 +229,8 @@ export class KnowledgeIndex {
     for (const d of this.docs) for (const t of d.tf.keys()) this.df.set(t, (this.df.get(t) || 0) + 1);
     this.avgLen = this.docs.reduce((a, d) => a + d.len, 0) / Math.max(1, this.docs.length);
     this.N = this.docs.length;
+    // Topic of each entry: its own heading, or the heading it sits under.
+    this.groupKey = sections.map(s => (s.level >= 3 && s.path.length ? s.path[s.path.length - 1] : s.baseTitle).toLowerCase());
   }
 
   idf(t) {
@@ -257,6 +281,23 @@ export class KnowledgeIndex {
       if (inTitle >= 0.5) score += 8 * inTitle * inTitle;
       scored.push({ index: i, score });
     });
+    // Topic boost: entries under a heading where many entries match (for
+    // example the FLIP ON LOOP FAQ) rank higher together.
+    const groups = new Map();
+    for (const r of scored) {
+      const key = this.groupKey[r.index];
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(r.score);
+    }
+    const strength = new Map();
+    for (const [k, arr] of groups) {
+      arr.sort((x, y) => y - x);
+      strength.set(k, arr.slice(0, 4).reduce((a, v) => a + v, 0));
+    }
+    for (const r of scored) {
+      const g = strength.get(this.groupKey[r.index]) || 0;
+      r.score += 0.14 * (g - r.score);
+    }
     scored.sort((a, b2) => b2.score - a.score);
     const top = scored.slice(0, limit);
     const best = top.length ? top[0].score : 0;

@@ -1,4 +1,4 @@
-# VaYu Prism Assist v1.00
+# VaYu Prism Assist v1.01
 
 Offline help desk for the VaYu Prism360 EA, for Chrome or Safari on your Mac.
 It answers questions only from your own Prism360 knowledge base file, using an
@@ -66,6 +66,22 @@ GitHub's website upload allows (25 MB). So upload with **GitHub Desktop**
 From then on: open the app, wait for **AI ready** (a few seconds to load
 the model), and ask.
 
+## 2b. Knowledge base on the link (any computer, password-locked)
+
+So that any of your computers only needs the link and a password:
+
+1. In the app: Settings → **Put a knowledge base on the link** → **Choose .md…**
+   (the newest knowledge base) → type your password twice → **Create kb.json**.
+   It goes to Downloads.
+2. Move `kb.json` into this folder's `kb` folder (replace the old one).
+3. GitHub Desktop → summary such as `KB 5.40` → **Commit to main** → **Push origin**.
+
+On any computer, the link then shows **Unlock the knowledge base**. Enter the
+password once, with **Remember on this computer** ticked, and later builds
+unlock by themselves. Use the same password every time. The file on the link
+is encrypted (AES-256-GCM, key from the password with PBKDF2, 600,000 rounds);
+never put the plain `.md` in the repository.
+
 ## 3. Using it
 
 - Type a question and press **Enter**. Shift+Enter adds a new line. Press `/`
@@ -74,12 +90,16 @@ the model), and ask.
   and answers only from them. Each fact carries a label such as `S2`; click
   it to see that section in the **Sources** panel. If the knowledge base
   doesn't cover the question, it says **Not in the knowledge base.**
+- **Smart section finder** (on by default): before answering, the AI reads the
+  list of all sections and picks the ones that fit, so your own words ("flips
+  with a growing lot") find the knowledge base's terms (FLIP ON LOOP). Its picks
+  are marked **AI pick** in Sources. Settings → Answers can turn it off.
 - **Search only** mode: instant, shows the matching sections themselves.
   It is also used automatically while the AI is loading or when it can't run.
 - **Browse KB**: every section, with a filter box.
 - **Copy for Claude** copies the question and its extracts, ready to paste into
   a Claude chat when you want the answer checked against the EA code.
-- Settings → Answers: number of extracts (default 5), answer length, and AI
+- Settings → Answers: number of extracts (default 6), answer length, and AI
   memory (context).
 
 **New knowledge base build:** Settings → **Load / replace…** and pick the new

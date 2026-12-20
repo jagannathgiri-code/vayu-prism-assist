@@ -52,6 +52,19 @@
     </div>
 
     <div id="welcome" class="welcome">
+      <div class="unlock-card hidden" id="unlockCard">
+        <div class="drop-icon">
+          <svg viewBox="0 0 24 24" width="40" height="40"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3H9zm3 4a2 2 0 0 1 1 3.7V20h-2v-2.3A2 2 0 0 1 12 14z"/></svg>
+        </div>
+        <h2>Unlock the knowledge base</h2>
+        <p id="unlockInfo">The knowledge base on this link is locked. Enter your password once on this computer.</p>
+        <form class="unlock-form" id="unlockForm">
+          <input type="password" id="unlockPass" placeholder="Password" autocomplete="current-password" required>
+          <button class="primary" type="submit" id="unlockBtn">Unlock</button>
+        </form>
+        <label class="check center"><input type="checkbox" id="unlockRemember" checked> Remember on this computer (new builds then unlock by themselves)</label>
+        <div class="unlock-err hidden" id="unlockErr"></div>
+      </div>
       <div class="drop" id="dropZone">
         <div class="drop-icon">
           <svg viewBox="0 0 24 24" width="40" height="40"><path fill="currentColor" d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V9h5.5L13 3.5zM8 13h8v1.5H8V13zm0 3h8v1.5H8V16zm0-6h3v1.5H8V10z"/></svg>
@@ -113,6 +126,23 @@
   <div class="modal-body md" id="readerBody"></div>
 </dialog>
 
+<!-- Unlock (update) -->
+<dialog id="unlockDlg" class="modal">
+  <div class="modal-head">
+    <h3>Unlock the knowledge base on the link</h3>
+    <button class="icon-btn" data-close aria-label="Close">✕</button>
+  </div>
+  <div class="modal-body">
+    <p class="muted" id="unlockDlgInfo"></p>
+    <form class="unlock-form" id="unlockDlgForm">
+      <input type="password" id="unlockDlgPass" placeholder="Password" autocomplete="current-password" required>
+      <button class="primary" type="submit">Unlock</button>
+    </form>
+    <label class="check"><input type="checkbox" id="unlockDlgRemember" checked> Remember on this computer</label>
+    <div class="unlock-err hidden" id="unlockDlgErr"></div>
+  </div>
+</dialog>
+
 <!-- Settings -->
 <dialog id="settings" class="modal wide">
   <div class="modal-head">
@@ -129,6 +159,28 @@
           <button class="ghost small danger" id="clearKbBtn">Remove</button>
         </div>
       </div>
+      <div class="row-between" style="margin-top:10px">
+        <div id="hostedInfo" class="muted small-text">Checking the link for a built-in knowledge base…</div>
+        <div class="btns">
+          <button class="ghost small" id="unlockOpenBtn">Unlock from link…</button>
+          <button class="ghost small" id="forgetKeyBtn">Forget password here</button>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h4>Put a knowledge base on the link</h4>
+      <p class="muted">Makes a password-locked <code>kb.json</code> from a knowledge base <code>.md</code>. Put it in the app's <code>kb</code> folder, then Commit and Push in GitHub Desktop. Every computer that opens the link gets it; each one asks for the password once. Use the same password every time, so remembered computers update by themselves.</p>
+      <div class="publish">
+        <button class="ghost small" id="pubPickBtn">Choose .md…</button>
+        <span id="pubFileName" class="muted small-text">No file chosen</span>
+      </div>
+      <div class="publish">
+        <input type="password" id="pubPass" placeholder="Password (at least 10 characters)" autocomplete="new-password">
+        <input type="password" id="pubPass2" placeholder="Repeat password" autocomplete="new-password">
+        <button class="primary small" id="pubMakeBtn">Create kb.json</button>
+      </div>
+      <p class="muted small-text">The repository is public, so only the locked file goes online. A long password (for example four words) keeps it safe. The password is never stored in the file or sent anywhere.</p>
     </section>
 
     <section>
@@ -143,7 +195,7 @@
       <h4>Answers</h4>
       <div class="grid3">
         <label>Knowledge base extracts per answer
-          <select id="optExtracts"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>8</option></select>
+          <select id="optExtracts"><option>3</option><option>4</option><option>5</option><option selected>6</option><option>8</option></select>
         </label>
         <label>Answer length
           <select id="optMaxOut"><option value="350">Short</option><option value="650" selected>Normal</option><option value="1100">Long</option></select>
@@ -152,6 +204,7 @@
           <select id="optCtx"><option value="4096">4K: lightest</option><option value="6144" selected>6K: balanced</option><option value="8192">8K: most room</option></select>
         </label>
       </div>
+      <label class="check"><input type="checkbox" id="optPicker"> Smart section finder: the AI reads the list of all sections and picks the ones that fit (understands your own words; adds about 2–3 s)</label>
       <p class="muted small-text">More extracts give the AI more to read but answers start more slowly. A change to AI memory takes effect the next time the AI loads.</p>
     </section>
 
@@ -169,6 +222,7 @@
 
 <input type="file" id="kbFile" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
 <input type="file" id="modelFile" accept=".litertlm" hidden>
+<input type="file" id="pubFile" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
 <div id="toast" class="toast hidden"></div>
 
 <script type="module" src="app.js"></script>

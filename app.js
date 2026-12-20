@@ -1,4 +1,4 @@
-// VaYu Prism Assist v1.00
+// VaYu Prism Assist v1.01
 // Copyright (c) 2026 VaYu Trade (www.vayutrade.com)
 //
 // Offline help desk for the VaYu Prism360 EA. The knowledge base is a
@@ -9,7 +9,7 @@
 
 import { parseKnowledgeBase, KnowledgeIndex, guessBuild, STOP } from './search.js';
 
-const APP_VERSION = '1.00';
+const APP_VERSION = '1.01';
 const WASM_DIR = new URL('./vendor/wasm/', location.href).href;
 
 const MODELS = {
@@ -90,7 +90,7 @@ async function kvSet(key, val) {
   });
 }
 const SETTINGS_KEY = 'vpa.settings';
-const defaults = { model: 'e2b', autoLoad: true, extracts: 5, maxOut: 650, ctx: 6144, mode: 'ai', sources: {}, history: [] };
+const defaults = { model: 'e2b', autoLoad: true, picker: true, extracts: 6, maxOut: 650, ctx: 6144, mode: 'ai', sources: {}, history: [] };
 let settings = { ...defaults };
 try { settings = { ...defaults, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { /* keep defaults */ }
 const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* ignore */ } };
@@ -219,6 +219,7 @@ function setKb(kb, sections = parseKnowledgeBase(kb.text)) {
   renderKbStatus();
   renderBrowse();
   $('#welcome').classList.toggle('hidden', true);
+  $('#unlockCard').classList.add('hidden');
 }
 async function clearKb() {
   await kvSet('kb', undefined);
@@ -226,13 +227,19 @@ async function clearKb() {
   renderKbStatus(); renderBrowse();
   $('#welcome').classList.remove('hidden');
   $('#answer').classList.add('hidden');
+  if (state.hosted) { state.hostedPending = state.hosted; showUnlockCard(state.hosted); }
   toast('Knowledge base removed from this browser');
 }
 function renderKbStatus() {
   const pill = $('#kbPill');
   const dot = pill.querySelector('.dot');
   const label = pill.querySelector('.pill-label');
-  if (state.kb) {
+  if (state.kb && state.hostedPending) {
+    dot.className = 'dot warn';
+    label.textContent = `KB ${state.kb.build || state.kb.name} · update on link: unlock`;
+    pill.title = 'A newer knowledge base is on the link. Click to unlock it.';
+    $('#kbInfo').innerHTML = `<b>${esc(state.kb.name)}</b><br>${state.sections.length} sections · ${fmtBytes(state.kb.size)} · loaded ${esc(new Date(state.kb.loadedAt).toLocaleString())}`;
+  } else if (state.kb) {
     dot.className = 'dot ok';
     label.textContent = `KB ${state.kb.build || state.kb.name} · ${state.sections.length} sections`;
     pill.title = `${state.kb.name}\nLoaded ${new Date(state.kb.loadedAt).toLocaleString()}\nClick to replace`;
@@ -266,6 +273,139 @@ function openReader(s, terms = []) {
   body.innerHTML = renderMarkdown(s.text);
   if (terms.length) highlight(body, terms);
   $('#reader').showModal();
+}
+
+// ---------- built-in knowledge base on the link (password-locked) ----------
+// kb/kb.json holds the knowledge base encrypted with AES-GCM; the key comes
+// from the password with PBKDF2 (600,000 rounds). The salt is fixed for this
+// app, so the same password gives the same key and a computer that remembers
+// the key unlocks new builds by itself. The key is stored non-extractable.
+const KB_URL = './kb/kb.json';
+const KB_SALT = new TextEncoder().encode('VaYu Prism Assist | knowledge base | v1');
+const KDF_ROUNDS = 600000;
+const b64 = buf => { let s = ''; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = str => Uint8Array.from(atob(str), c => c.charCodeAt(0));
+async function deriveKey(password) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: KB_SALT, iterations: KDF_ROUNDS, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+const aadOf = h => new TextEncoder().encode(`${h.format}|${h.v}|${h.id}|${h.name}|${h.build}|${h.created}`);
+async function encryptKb(name, text, password) {
+  const key = await deriveKey(password);
+  const head = { format: 'vayu-prism-kb', v: 1, id: crypto.randomUUID(), name, build: guessBuild(name, text), created: new Date().toISOString() };
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aadOf(head) }, key, new TextEncoder().encode(text));
+  return { ...head, kdf: { name: 'PBKDF2', hash: 'SHA-256', rounds: KDF_ROUNDS }, iv: b64(iv), data: b64(data) };
+}
+async function decryptKb(hosted, key) {
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(hosted.iv), additionalData: aadOf(hosted) }, key, unb64(hosted.data));
+  return new TextDecoder().decode(plain);
+}
+async function fetchHosted() {
+  try {
+    const r = await fetch(KB_URL, { cache: 'no-cache' });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j && j.format === 'vayu-prism-kb' && j.data ? j : null;
+  } catch { return null; }
+}
+async function useHosted(hosted, key, remember) {
+  const text = await decryptKb(hosted, key); // throws on a wrong password
+  const kb = { name: hosted.name, text, size: text.length, loadedAt: Date.now(), build: hosted.build, hostedId: hosted.id, hostedCreated: hosted.created };
+  await kvSet('kb', kb);
+  if (remember) await kvSet('kbKey', key);
+  state.hostedPending = null;
+  setKb(kb);
+  renderHostedInfo();
+  try { navigator.storage?.persist?.(); } catch { /* optional */ }
+  return kb;
+}
+function hostedIsNewer(hosted, local) {
+  if (!hosted) return false;
+  if (!local) return true;
+  if (local.hostedId === hosted.id) return false;
+  return Date.parse(hosted.created) > (local.loadedAt || 0);
+}
+async function syncHosted() {
+  const hosted = await fetchHosted();
+  state.hosted = hosted;
+  if (hostedIsNewer(hosted, state.kb)) {
+    const key = await kvGet('kbKey').catch(() => null);
+    if (key) {
+      try {
+        await useHosted(hosted, key, false);
+        toast(`Knowledge base updated from the link: ${hosted.build || hosted.name}`);
+        return;
+      } catch { /* the password changed: ask */ }
+    }
+    state.hostedPending = hosted;
+    if (!state.kb) showUnlockCard(hosted);
+    else toast(`A newer knowledge base (${hosted.build || hosted.name}) is on the link. Click the KB pill to unlock it.`, 6000);
+  }
+  renderKbStatus();
+  renderHostedInfo();
+}
+function showUnlockCard(hosted) {
+  $('#welcome').classList.remove('hidden');
+  $('#dropZone h2').textContent = 'Or load a knowledge base file';
+  document.querySelector('.steps')?.classList.add('hidden');
+  $('#unlockCard').classList.remove('hidden');
+  $('#unlockInfo').textContent = `The knowledge base on this link (${hosted.build || hosted.name}) is locked. Enter your password once on this computer.`;
+  setTimeout(() => $('#unlockPass').focus(), 50);
+}
+async function tryUnlock(password, remember, errEl) {
+  const hosted = state.hostedPending || state.hosted;
+  if (!hosted) { errEl.textContent = 'There is no knowledge base on the link.'; errEl.classList.remove('hidden'); return false; }
+  errEl.classList.add('hidden');
+  try {
+    const key = await deriveKey(password);
+    await useHosted(hosted, key, remember);
+    $('#unlockCard').classList.add('hidden');
+    toast(`Unlocked: ${hosted.build || hosted.name}`);
+    return true;
+  } catch {
+    errEl.textContent = 'Wrong password. Try again.';
+    errEl.classList.remove('hidden');
+    return false;
+  }
+}
+function openUnlockDialog() {
+  const h = state.hostedPending || state.hosted;
+  if (!h) { toast('There is no knowledge base on the link yet'); return; }
+  $('#unlockDlgInfo').textContent = `Knowledge base on the link: ${h.name} (${h.build || ''}), made ${new Date(h.created).toLocaleString()}.`;
+  $('#unlockDlgErr').classList.add('hidden');
+  $('#unlockDlgPass').value = '';
+  $('#unlockDlg').showModal();
+}
+async function renderHostedInfo() {
+  const el2 = $('#hostedInfo');
+  if (!el2) return;
+  const h = state.hosted;
+  const remembered = !!(await kvGet('kbKey').catch(() => null));
+  if (!h) { el2.textContent = 'No knowledge base on the link yet (kb/kb.json). Create one below.'; return; }
+  const current = state.kb?.hostedId === h.id;
+  el2.textContent = `On the link: ${h.name} · made ${new Date(h.created).toLocaleString()} · ${current ? 'in use here' : 'not in use here'} · password ${remembered ? 'remembered on this computer' : 'not remembered here'}`;
+}
+let pubFile = null;
+async function makeHostedFile() {
+  const p1 = $('#pubPass').value, p2 = $('#pubPass2').value;
+  if (!pubFile) { toast('Choose the knowledge base .md first'); return; }
+  if (p1.length < 10) { toast('Use a password of at least 10 characters'); return; }
+  if (p1 !== p2) { toast('The two passwords are not the same'); return; }
+  const text = await pubFile.text();
+  if (!parseKnowledgeBase(text).length) { toast('That file has no readable sections'); return; }
+  if (state.hosted) {
+    try { await decryptKb(state.hosted, await deriveKey(p1)); }
+    catch { if (!confirm('This password is different from the one used for the knowledge base now on the link. Every computer will then ask for the new password. Continue?')) return; }
+  }
+  toast('Locking the knowledge base…');
+  const out = await encryptKb(pubFile.name, text, p1);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
+  const a = el('a', { href: url, download: 'kb.json' });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  $('#pubPass').value = ''; $('#pubPass2').value = '';
+  toast('kb.json saved to Downloads. Put it in the app folder → kb, then Commit and Push.', 7000);
 }
 
 // ---------- system check ----------
@@ -556,8 +696,8 @@ function renderSources(results, terms) {
     const more = el('button', { class: 'src-more', onclick: () => { const open = body.classList.toggle('open'); more.textContent = open ? 'Show less' : 'Show all'; } }, 'Show all');
     const head = el('div', { class: 'src-head', title: 'Open this section', onclick: () => openReader(s, terms) },
       el('span', { class: 'src-tag' }, `S${i + 1}`),
-      el('div', {}, el('div', { class: 'src-title' }, s.title), crumb(s) ? el('div', { class: 'src-crumb' }, crumb(s)) : null),
-      el('div', { class: 'src-score', title: `Match ${Math.round(s.relative * 100)}%` }, el('span', { style: `width:${Math.max(8, Math.round(s.relative * 100))}%` })));
+      el('div', {}, el('div', { class: 'src-title' }, s.title, s.aiPick ? el('span', { class: 'src-ai', title: 'Picked by the AI section finder' }, 'AI pick') : null), crumb(s) ? el('div', { class: 'src-crumb' }, crumb(s)) : null),
+      el('div', { class: 'src-score', title: `Word match ${Math.round((s.relative || 0) * 100)}%` }, el('span', { style: `width:${Math.max(8, Math.round((s.relative || 0) * 100))}%` })));
     const card = el('div', { class: 'src', id: `src-${i + 1}` }, head, body);
     list.append(card);
     requestAnimationFrame(() => { if (body.scrollHeight > 230) card.append(more); else body.classList.add('open'); });
@@ -589,16 +729,76 @@ function buildPrompt(question, results) {
   return `Knowledge base extracts:\n\n${parts.join('\n\n---\n\n')}\n\n---\n\nQuestion: ${question}\n\nAnswer from the extracts only, with [S#] labels.`;
 }
 
+// The AI reads the table of contents and names the entries that fit the
+// question, so the user's own words ("flips with a growing lot") still find
+// the knowledge base's terms ("FLIP ON LOOP").
+function tableOfContents(ids) {
+  const keep = ids ? new Set(ids) : null;
+  const out = [];
+  let lastGroup = '';
+  for (const s of state.sections) {
+    if (keep && !keep.has(s.id)) continue;
+    const group = s.level >= 3 && s.path.length ? s.path[s.path.length - 1] : (s.path[s.path.length - 1] || '');
+    if (group && group !== lastGroup) { out.push(`## ${group.slice(0, 80)}`); lastGroup = group; }
+    out.push(`${s.id}: ${s.title.slice(0, 110)}`);
+  }
+  return out.join('\n');
+}
+async function pickWithAI(q) {
+  const budgetChars = Math.floor((Number(settings.ctx) - 700) * 3.0);
+  let toc = tableOfContents();
+  if (toc.length > budgetChars) {
+    const cand = state.index.search(q, { limit: 90 }).map(r => r.id);
+    toc = tableOfContents(cand.length ? cand : null).slice(0, budgetChars);
+  }
+  const conv = await state.engine.createConversation({
+    systemMessage: 'You find entries in the table of contents of the VaYu Prism360 EA knowledge base. Reply only with entry numbers.',
+    sessionConfig: { maxOutputTokens: 40 },
+    samplerConfig: { type: state.lib.SamplerType.GREEDY, temperature: 0, k: 1, p: 1 },
+    thinkingConfig: { enableThinking: false },
+  });
+  try {
+    const prompt = `Table of contents (each entry starts with its number):\n\n${toc}\n\nQuestion: ${q}\n\nWhich entries most likely hold the answer? The question may use everyday trader words; match them to the knowledge base terms (for example "flips with a growing lot" = FLIP ON LOOP, "buy / sell lines" = W / E lines). Reply with up to 5 entry numbers, best first, separated by commas. Numbers only.`;
+    const r = await conv.sendMessage(prompt);
+    const text = typeof r.content === 'string' ? r.content : (r.content || []).map(p => p.text || '').join('');
+    const ids = [];
+    for (const m of text.matchAll(/\d+/g)) {
+      const id = Number(m[0]);
+      if (state.sections[id] && !ids.includes(id)) ids.push(id);
+      if (ids.length >= 5) break;
+    }
+    return ids;
+  } finally {
+    try { await conv.close(); } catch { /* ignore */ }
+  }
+}
+function mergeResults(aiIds, bm25, limit) {
+  const out = [];
+  const seen = new Set();
+  const add = s => { if (s && !seen.has(s.id) && out.length < limit) { seen.add(s.id); out.push(s); } };
+  const byId = new Map(bm25.map(r => [r.id, r]));
+  const ai = aiIds.map(id => ({ ...(byId.get(id) || { ...state.sections[id], relative: 0.5, score: 0 }), aiPick: true }));
+  // AI picks first, but always keep the two strongest word matches.
+  add(ai[0]); add(bm25[0]); add(ai[1]); add(bm25[1]); add(ai[2]);
+  for (const r of ai.slice(3)) add(r);
+  for (const r of bm25.slice(2)) add(r);
+  return out;
+}
+
 async function ask() {
   const q = $('#question').value.trim();
   if (!q || state.answering) return;
-  if (!state.index) { toast('Load the knowledge base first'); $('#kbFile').click(); return; }
+  if (!state.index) {
+    if (state.hostedPending) { openUnlockDialog(); return; }
+    toast('Load the knowledge base first'); $('#kbFile').click(); return;
+  }
   state.lastQuestion = q;
   addHistory(q);
-  const results = state.index.search(q, { limit: Number(settings.extracts) });
-  state.lastResults = results;
+  const limit = Number(settings.extracts);
+  const bm25 = state.index.search(q, { limit: Math.max(limit, 12) });
   const terms = q.match(/[A-Za-z0-9][A-Za-z0-9_\-]*/g) || [];
-  renderSources(results, terms);
+  const mode = currentMode();
+  const useAi = mode === 'ai' && state.engine && !state.loading;
 
   $('#welcome').classList.add('hidden');
   $('#answer').classList.remove('hidden');
@@ -608,13 +808,15 @@ async function ask() {
   meta.textContent = '';
   state.lastAnswer = '';
 
-  const mode = currentMode();
-  if (!results.length) {
-    body.innerHTML = `<div class="notice"><b>Not in the knowledge base.</b> No section matched. Try other words (an input name, button label or mode), or ask in a Claude chat for a code check.</div>`;
-    state.lastAnswer = 'Not in the knowledge base.';
-    return;
-  }
-  if (mode === 'search' || !state.engine) {
+  if (!useAi) {
+    const results = bm25.slice(0, limit);
+    state.lastResults = results;
+    renderSources(results, terms);
+    if (!results.length) {
+      body.innerHTML = `<div class="notice"><b>Not in the knowledge base.</b> No section matched. Try other words (an input name, button label or mode)${state.sys.webgpu ? ', or use AI answer mode, which understands your own words' : ''}.</div>`;
+      state.lastAnswer = 'Not in the knowledge base.';
+      return;
+    }
     const why = mode === 'search' ? '' : state.loading ? 'The AI is still loading, so here are the best matching sections.' : state.sys.webgpu ? 'The AI is off (Settings → On-device AI model), so here are the best matching sections.' : 'This browser cannot run the AI, so here are the best matching sections.';
     body.innerHTML = (why ? `<div class="notice warn">${esc(why)}</div>` : '') +
       results.slice(0, 3).map((s, i) => `<h3><button class="cite" data-s="${i + 1}">S${i + 1}</button> ${esc(s.title)}</h3>${renderMarkdown(s.text)}`).join('<hr>');
@@ -629,10 +831,10 @@ async function ask() {
   state.stopRequested = false;
   $('#askBtn').classList.add('hidden');
   $('#stopBtn').classList.remove('hidden');
-  body.innerHTML = '<div class="notice">Reading the knowledge base sections…</div>';
   body.classList.add('streaming');
   const lib = state.lib;
   const t0 = performance.now();
+  let tFind = 0;
   let first = 0;
   let text = '';
   let conv;
@@ -642,6 +844,24 @@ async function ask() {
     body.innerHTML = renderMarkdown(text);
   };
   try {
+    let results = bm25.slice(0, limit);
+    if (settings.picker !== false) {
+      body.innerHTML = '<div class="notice">Finding the right sections…</div>';
+      try {
+        const ids = await pickWithAI(q);
+        results = mergeResults(ids, bm25, limit);
+      } catch (e) { console.warn('Section finder failed, using word search', e); }
+      tFind = performance.now();
+    }
+    state.lastResults = results;
+    renderSources(results, terms);
+    if (!results.length) {
+      body.innerHTML = '<div class="notice"><b>Not in the knowledge base.</b> No section matched this question.</div>';
+      state.lastAnswer = 'Not in the knowledge base.';
+      return;
+    }
+    if (state.stopRequested) throw new Error('Stopped');
+    body.innerHTML = '<div class="notice">Reading the knowledge base sections…</div>';
     conv = await state.engine.createConversation({
       systemMessage: SYSTEM_PROMPT,
       sessionConfig: { maxOutputTokens: Number(settings.maxOut) },
@@ -661,13 +881,18 @@ async function ask() {
     }
     paint();
     const secs = (performance.now() - t0) / 1000;
-    meta.textContent = `${state.stopRequested ? 'Stopped · ' : ''}${MODELS[state.engineModel].name} · ${secs.toFixed(1)} s` + (first ? ` · first words ${((first - t0) / 1000).toFixed(1)} s` : '');
+    meta.textContent = `${state.stopRequested ? 'Stopped · ' : ''}${MODELS[state.engineModel].name} · ${secs.toFixed(1)} s` +
+      (tFind ? ` · finding ${((tFind - t0) / 1000).toFixed(1)} s` : '') +
+      (first ? ` · first words ${((first - t0) / 1000).toFixed(1)} s` : '');
     if (!text.trim()) body.innerHTML = '<div class="notice warn">The AI returned no text. Try again, or switch to Search only.</div>';
     state.lastAnswer = text;
   } catch (e) {
-    console.error(e);
-    body.innerHTML = `<div class="notice warn"><b>The AI hit an error:</b> ${esc(e.message || e)}<br>The matching sections are in the Sources panel.</div>`;
-    if (e?.name === 'WebGpuDeviceLostError' || /device.*lost/i.test(e?.message || '')) { await closeEngine(); renderAiStatus(); }
+    if (state.stopRequested) { body.innerHTML = '<div class="notice">Stopped.</div>'; }
+    else {
+      console.error(e);
+      body.innerHTML = `<div class="notice warn"><b>The AI hit an error:</b> ${esc(e.message || e)}<br>The matching sections are in the Sources panel.</div>`;
+      if (e?.name === 'WebGpuDeviceLostError' || /device.*lost/i.test(e?.message || '')) { await closeEngine(); renderAiStatus(); }
+    }
   } finally {
     body.classList.remove('streaming');
     try { await conv?.close(); } catch { /* ignore */ }
@@ -692,6 +917,8 @@ function openSettings() {
   $('#optExtracts').value = String(settings.extracts);
   $('#optMaxOut').value = String(settings.maxOut);
   $('#optCtx').value = String(settings.ctx);
+  $('#optPicker').checked = settings.picker !== false;
+  renderHostedInfo();
   renderModelCards();
   renderSys();
   $('#settings').showModal();
@@ -700,7 +927,15 @@ function openSettings() {
 function wire() {
   $('#appVersion').textContent = APP_VERSION;
   $('#appVersion2').textContent = APP_VERSION;
-  $('#kbPill').addEventListener('click', () => (state.kb ? openSettings() : $('#kbFile').click()));
+  $('#kbPill').addEventListener('click', () => (state.hostedPending ? openUnlockDialog() : state.kb ? openSettings() : $('#kbFile').click()));
+  $('#unlockForm').addEventListener('submit', async e => { e.preventDefault(); const ok = await tryUnlock($('#unlockPass').value, $('#unlockRemember').checked, $('#unlockErr')); if (ok) $('#unlockPass').value = ''; });
+  $('#unlockDlgForm').addEventListener('submit', async e => { e.preventDefault(); const ok = await tryUnlock($('#unlockDlgPass').value, $('#unlockDlgRemember').checked, $('#unlockDlgErr')); if (ok) $('#unlockDlg').close(); });
+  $('#unlockOpenBtn').addEventListener('click', () => { $('#settings').close(); state.hostedPending = state.hostedPending || state.hosted; openUnlockDialog(); });
+  $('#forgetKeyBtn').addEventListener('click', async () => { await kvSet('kbKey', undefined); renderHostedInfo(); toast('Password forgotten on this computer'); });
+  $('#pubPickBtn').addEventListener('click', () => $('#pubFile').click());
+  $('#pubFile').addEventListener('change', e => { pubFile = e.target.files[0] || null; $('#pubFileName').textContent = pubFile ? pubFile.name : 'No file chosen'; e.target.value = ''; });
+  $('#pubMakeBtn').addEventListener('click', () => makeHostedFile().catch(err => toast('Could not create kb.json: ' + err.message, 6000)));
+  $('#optPicker').addEventListener('change', e => { settings.picker = e.target.checked; saveSettings(); });
   $('#aiPill').addEventListener('click', openSettings);
   $('#settingsBtn').addEventListener('click', openSettings);
   $('#loadKbBtn').addEventListener('click', () => $('#kbFile').click());
@@ -769,6 +1004,7 @@ async function init() {
     if (kb?.text) setKb(kb);
   } catch (e) { console.warn('Could not read the saved knowledge base', e); }
   renderBrowse();
+  syncHosted();
   await checkSystem();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(e => console.warn('Offline support unavailable', e));
