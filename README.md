@@ -1,4 +1,4 @@
-# VaYu Prism Assist v1.02
+# VaYu Prism Assist v1.03
 
 Offline help desk for the VaYu Prism360 EA, for Chrome or Safari on your Mac.
 It answers questions only from your own Prism360 knowledge base file, using an
@@ -128,7 +128,7 @@ saved model in memory, so it uses more RAM.
 - If you clear the browser's website data for the app's address, the
   knowledge base and model are removed too. Load them again.
 - Updating the app: replace the files in the repository and push. The app
-  picks up the new version the next time it is opened online. Bump `VERSION`
+  switches to the new version by itself the next time it is opened online (it reloads once). Bump `VERSION`
   in `sw.js` and `APP_VERSION` in `app.js` with each release.
 
 ## 6. Troubleshooting

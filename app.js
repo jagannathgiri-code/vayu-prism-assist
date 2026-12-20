@@ -1,4 +1,4 @@
-// VaYu Prism Assist v1.02
+// VaYu Prism Assist v1.03
 // Copyright (c) 2026 VaYu Trade (www.vayutrade.com)
 //
 // Offline help desk for the VaYu Prism360 EA. The knowledge base is a
@@ -9,7 +9,7 @@
 
 import { parseKnowledgeBase, KnowledgeIndex, guessBuild, STOP } from './search.js';
 
-const APP_VERSION = '1.02';
+const APP_VERSION = '1.03';
 const WASM_DIR = new URL('./vendor/wasm/', location.href).href;
 
 const MODELS = {
@@ -42,6 +42,27 @@ Rules:
 8. On gold, 1 pip = $0.01 and 100 pips = $1.
 9. End with one line starting "Related:" that names other options from the extracts the trader may want (for example a one-click preset or an automatic version). Leave it out if there are none.
 Be precise and complete, as for a professional trader. No filler.`;
+
+// ---------- updates: switch to a new version as soon as it is saved ----------
+// Set up before anything else, so the message from a new version is never missed.
+let pendingUpdate = false;
+function reloadForUpdate() {
+  try {
+    const last = Number(sessionStorage.getItem('vpa.reloadedAt') || 0);
+    if (Date.now() - last < 30000) return; // never loop
+    if (typeof state !== 'undefined' && (state.answering || state.loading)) { pendingUpdate = true; return; }
+    sessionStorage.setItem('vpa.reloadedAt', String(Date.now()));
+  } catch { /* storage unavailable: still reload once */ }
+  location.reload();
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', e => {
+    if (e.data?.type === 'vpa-version' && e.data.version !== `vpa-${APP_VERSION}`) reloadForUpdate();
+  });
+  navigator.serviceWorker.startMessages?.();
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) reloadForUpdate(); });
+}
 
 // ---------- small helpers ----------
 const $ = sel => document.querySelector(sel);
@@ -904,6 +925,7 @@ async function ask() {
     state.answering = false;
     $('#askBtn').classList.remove('hidden');
     $('#stopBtn').classList.add('hidden');
+    if (pendingUpdate) toast('A new version of the app is ready. Close and reopen the app to use it.', 7000);
   }
 }
 
@@ -1012,7 +1034,18 @@ async function init() {
   syncHosted();
   await checkSystem();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js').catch(e => console.warn('Offline support unavailable', e));
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then(reg => {
+        // A new version that has been saved but is waiting: let it take over.
+        const nudge = () => { if (reg.waiting && navigator.serviceWorker.controller) reg.waiting.postMessage('vpa-skip-waiting'); };
+        nudge();
+        reg.addEventListener('updatefound', () => {
+          const w = reg.installing;
+          w?.addEventListener('statechange', () => { if (w.state === 'installed') nudge(); });
+        });
+        return reg.update().catch(() => {});
+      })
+      .catch(e => console.warn('Offline support unavailable', e));
   }
   // Load the AI in the background if it was saved before.
   const src = settings.sources[settings.model];

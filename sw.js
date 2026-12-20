@@ -2,7 +2,7 @@
 // Keeps the app and the AI runtime available with no internet.
 // The AI model itself is kept by the LiteRT-LM model cache, not here.
 
-const VERSION = 'vpa-1.02';
+const VERSION = 'vpa-1.03';
 const RUNTIME = 'vpa-runtime-litert-0.21.0';
 const SHELL = [
   './',
@@ -17,7 +17,14 @@ const SHELL = [
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache, so a new version always
+  // saves the new files (GitHub Pages lets browsers keep files for 10 minutes).
+  event.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+});
+
+// The page can ask a new version that is waiting to take over at once.
+self.addEventListener('message', event => {
+  if (event.data === 'vpa-skip-waiting') self.skipWaiting();
 });
 
 self.addEventListener('activate', event => {
@@ -26,6 +33,8 @@ self.addEventListener('activate', event => {
       if (name.startsWith('vpa-') && name !== VERSION && name !== RUNTIME) await caches.delete(name);
     }
     await self.clients.claim();
+    // Tell open windows which version is now saved, so an old page reloads.
+    for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage({ type: 'vpa-version', version: VERSION });
   })());
 });
 
@@ -69,7 +78,7 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(VERSION);
     const hit = await cache.match(req, { ignoreSearch: true }) ||
       (req.mode === 'navigate' ? await cache.match('./index.html') : undefined);
-    const refresh = fetch(req).then(res => {
+    const refresh = fetch(url.href, { cache: 'no-cache', credentials: 'same-origin' }).then(res => {
       if (res.ok && res.type === 'basic') cache.put(req, res.clone());
       return res;
     }).catch(() => undefined);
