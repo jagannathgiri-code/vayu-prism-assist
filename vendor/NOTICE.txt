@@ -1,0 +1,19 @@
+VaYu Prism Assist
+Copyright (c) 2026 VaYu Trade (www.vayutrade.com)
+
+This app includes third-party software:
+
+LiteRT-LM JavaScript API (@litert-lm/core 0.21.0) and its runtime files in vendor/wasm/
+Copyright Google LLC / The ODML Authors
+Licensed under the Apache License, Version 2.0
+https://github.com/google-ai-edge/LiteRT-LM
+https://www.apache.org/licenses/LICENSE-2.0
+
+@litertjs/utils (bundled into vendor/litert-lm.js)
+Copyright Google LLC
+Licensed under the Apache License, Version 2.0
+
+The Gemma 4 models (litert-community/gemma-4-E2B-it-litert-lm and
+litert-community/gemma-4-E4B-it-litert-lm on Hugging Face) are not included in
+this app. Each user downloads them separately; they are published under the
+Apache License, Version 2.0.

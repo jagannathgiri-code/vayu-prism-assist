@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VaYu Prism Assist</title>
+<meta name="description" content="Offline help desk for the VaYu Prism360 EA, answered from your own knowledge base with on-device AI. VaYu Trade.">
+<meta name="theme-color" content="#0d1015">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="icons/icon-192.png" alt="" class="logo">
+    <div>
+      <div class="brand-name">VaYu Prism Assist</div>
+      <div class="brand-sub">Prism360 knowledge desk · VaYu Trade</div>
+    </div>
+  </div>
+  <div class="pills">
+    <button class="pill" id="kbPill" title="Load or replace the knowledge base">
+      <span class="dot"></span><span class="pill-label">No knowledge base</span>
+    </button>
+    <button class="pill" id="aiPill" title="On-device AI status">
+      <span class="dot"></span><span class="pill-label">AI off</span>
+    </button>
+    <span class="pill pill-static" id="netPill" title="Internet connection"><span class="dot"></span><span class="pill-label">Online</span></span>
+    <button class="icon-btn" id="settingsBtn" title="Settings (,)" aria-label="Settings">
+      <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.6 7.6 0 0 0-1.7-1L14.4 2.4a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4l-.4 2.7a7.6 7.6 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.7c0 .2.2.4.5.4h4c.3 0 .5-.2.5-.4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
+    </button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="ask-col">
+    <div class="ask-card">
+      <div class="ask-row">
+        <textarea id="question" rows="2" placeholder="Ask about Prism360: modes, buttons, hotkeys, W / E / D lines, filters, exits, defaults…   (press / to focus)"></textarea>
+        <div class="ask-actions">
+          <div class="seg" role="tablist" aria-label="Answer mode">
+            <button class="seg-btn active" data-mode="ai" id="modeAi">AI answer</button>
+            <button class="seg-btn" data-mode="search" id="modeSearch">Search only</button>
+          </div>
+          <button class="primary" id="askBtn">Ask <kbd>↵</kbd></button>
+          <button class="ghost hidden" id="stopBtn">Stop <kbd>Esc</kbd></button>
+        </div>
+      </div>
+      <div class="recent" id="recent"></div>
+    </div>
+
+    <div id="welcome" class="welcome">
+      <div class="drop" id="dropZone">
+        <div class="drop-icon">
+          <svg viewBox="0 0 24 24" width="40" height="40"><path fill="currentColor" d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V9h5.5L13 3.5zM8 13h8v1.5H8V13zm0 3h8v1.5H8V16zm0-6h3v1.5H8V10z"/></svg>
+        </div>
+        <h2>Load your Prism360 knowledge base</h2>
+        <p>Choose the newest <code>VaYu_Prism360_v5_&lt;build&gt;_KnowledgeBase.md</code> from your VaYuClient folder, or drop it here. It stays on this Mac and is remembered until you load a newer one.</p>
+        <button class="primary" id="loadKbBtn2">Choose knowledge base…</button>
+      </div>
+      <div class="steps">
+        <div class="step"><b>1</b><span>Load the knowledge base (.md)</span></div>
+        <div class="step"><b>2</b><span>Settings → download the AI model once (or load the model file)</span></div>
+        <div class="step"><b>3</b><span>Ask. Works offline from then on.</span></div>
+      </div>
+    </div>
+
+    <article id="answer" class="answer hidden" aria-live="polite">
+      <div class="answer-head">
+        <div class="answer-q" id="answerQ"></div>
+        <div class="answer-tools">
+          <span class="meta" id="answerMeta"></span>
+          <button class="ghost small" id="copyAnswerBtn" title="Copy the answer">Copy</button>
+          <button class="ghost small" id="copyClaudeBtn" title="Copy the question with its knowledge base extracts, to paste into a Claude chat for a code check">Copy for Claude</button>
+        </div>
+      </div>
+      <div class="answer-body md" id="answerBody"></div>
+    </article>
+  </section>
+
+  <aside class="side-col">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="sources" id="tabSources">Sources</button>
+      <button class="tab" data-tab="browse" id="tabBrowse">Browse KB</button>
+    </div>
+    <div class="tab-panel" id="panelSources">
+      <div class="empty-side" id="sourcesEmpty">The knowledge base sections used for each answer appear here, best match first.</div>
+      <div id="sourcesList"></div>
+    </div>
+    <div class="tab-panel hidden" id="panelBrowse">
+      <input type="search" id="browseFilter" placeholder="Filter sections…" class="filter">
+      <div id="browseList" class="browse-list"></div>
+    </div>
+  </aside>
+</main>
+
+<footer class="foot">
+  <span>VaYu Prism Assist v<span id="appVersion"></span> · answers come only from your knowledge base, so check anything critical against the EA code</span>
+  <span>© 2026 VaYu Trade · www.vayutrade.com</span>
+</footer>
+
+<!-- Section reader -->
+<dialog id="reader" class="modal">
+  <div class="modal-head">
+    <div>
+      <div class="crumbs" id="readerCrumbs"></div>
+      <h3 id="readerTitle"></h3>
+    </div>
+    <button class="icon-btn" data-close aria-label="Close">✕</button>
+  </div>
+  <div class="modal-body md" id="readerBody"></div>
+</dialog>
+
+<!-- Settings -->
+<dialog id="settings" class="modal wide">
+  <div class="modal-head">
+    <h3>Settings</h3>
+    <button class="icon-btn" data-close aria-label="Close">✕</button>
+  </div>
+  <div class="modal-body settings">
+    <section>
+      <h4>Knowledge base</h4>
+      <div class="row-between">
+        <div id="kbInfo" class="muted">No knowledge base loaded.</div>
+        <div class="btns">
+          <button class="primary small" id="loadKbBtn">Load / replace…</button>
+          <button class="ghost small danger" id="clearKbBtn">Remove</button>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h4>On-device AI model</h4>
+      <p class="muted">The model runs on this Mac's graphics chip through the browser. Download it once (internet needed only that one time), or load a model file you already have. After that it works with no internet.</p>
+      <div class="models" id="modelCards"></div>
+      <label class="check"><input type="checkbox" id="autoLoad"> Load the AI automatically when the app opens</label>
+      <div id="modelProgress" class="progress hidden"><div class="bar"><span id="modelBar"></span></div><div class="progress-text"><span id="modelProgressText"></span><button class="ghost small" id="cancelLoadBtn">Cancel</button></div></div>
+    </section>
+
+    <section>
+      <h4>Answers</h4>
+      <div class="grid3">
+        <label>Knowledge base extracts per answer
+          <select id="optExtracts"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>8</option></select>
+        </label>
+        <label>Answer length
+          <select id="optMaxOut"><option value="350">Short</option><option value="650" selected>Normal</option><option value="1100">Long</option></select>
+        </label>
+        <label>AI memory (context)
+          <select id="optCtx"><option value="4096">4K: lightest</option><option value="6144" selected>6K: balanced</option><option value="8192">8K: most room</option></select>
+        </label>
+      </div>
+      <p class="muted small-text">More extracts give the AI more to read but answers start more slowly. A change to AI memory takes effect the next time the AI loads.</p>
+    </section>
+
+    <section>
+      <h4>System check</h4>
+      <div id="sysInfo" class="sys"></div>
+    </section>
+
+    <section>
+      <h4>About</h4>
+      <p class="muted">VaYu Prism Assist v<span id="appVersion2"></span> · © 2026 VaYu Trade (www.vayutrade.com). Uses Google LiteRT-LM and the Gemma 4 models (Apache License 2.0). See <code>vendor/NOTICE.txt</code>.</p>
+    </section>
+  </div>
+</dialog>
+
+<input type="file" id="kbFile" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+<input type="file" id="modelFile" accept=".litertlm" hidden>
+<div id="toast" class="toast hidden"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
