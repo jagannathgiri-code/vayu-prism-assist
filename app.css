@@ -72,7 +72,7 @@ button.pill:hover { border-color: var(--line-2); background: var(--panel-2); }
   flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 400px;
   gap: 20px; padding: 20px 22px; max-width: 1500px; width: 100%; margin: 0 auto;
 }
-@media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
+@media (max-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr); } }
 
 /* Ask */
 .ask-card {
@@ -285,7 +285,9 @@ select { background: var(--bg); color: var(--text); border: 1px solid var(--line
   .pills::-webkit-scrollbar { display: none; }
   .pill { padding: 5px 10px; font-size: 12.5px; flex: none; max-width: 240px; }
   #settingsBtn { position: absolute; right: 10px; top: calc(8px + env(safe-area-inset-top)); width: 40px; height: 40px; }
-  .layout { grid-template-columns: 1fr; gap: 12px; padding: 12px 12px 86px; }
+  html, body { overflow-x: hidden; max-width: 100vw; }
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px 12px 86px; }
+  .ask-col, .ask-card, .ask-row, .answer { min-width: 0; max-width: 100%; }
   .ask-card { padding: 10px; border-radius: 12px; }
   textarea { font-size: 16px; min-height: 64px; }
   .ask-actions { gap: 8px; }
@@ -293,7 +295,7 @@ select { background: var(--bg); color: var(--text); border: 1px solid var(--line
   .primary, .ghost { min-height: 42px; }
   .primary kbd, .ghost kbd { display: none; }
   .small { min-height: 36px; }
-  .recent { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .recent { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; min-width: 0; }
   .recent::-webkit-scrollbar { display: none; }
   .chip { flex: none; max-width: 260px; padding: 6px 12px; }
   .welcome { margin-top: 12px; }

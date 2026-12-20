@@ -1,4 +1,4 @@
-// VaYu Prism Assist v1.04
+// VaYu Prism Assist v1.05
 // Copyright (c) 2026 VaYu Trade (www.vayutrade.com)
 //
 // Offline help desk for the VaYu Prism360 EA. The knowledge base is a
@@ -9,7 +9,7 @@
 
 import { parseKnowledgeBase, KnowledgeIndex, guessBuild, STOP } from './search.js';
 
-const APP_VERSION = '1.04';
+const APP_VERSION = '1.05';
 const WASM_DIR = new URL('./vendor/wasm/', location.href).href;
 
 const MODELS = {
@@ -1034,6 +1034,7 @@ function wire() {
 }
 
 async function init() {
+  if (isPhone()) $('#question').placeholder = 'Ask about Prism360…';
   window.__vpa = { state, settings }; // for troubleshooting in the browser console
   wire();
   setMode(settings.mode, false);

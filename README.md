@@ -1,4 +1,4 @@
-# VaYu Prism Assist v1.04
+# VaYu Prism Assist v1.05
 
 Offline help desk for the VaYu Prism360 EA, for Chrome or Safari on your Mac.
 It answers questions only from your own Prism360 knowledge base file, using an
