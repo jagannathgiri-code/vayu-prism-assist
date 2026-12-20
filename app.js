@@ -1,4 +1,4 @@
-// VaYu Prism Assist v1.03
+// VaYu Prism Assist v1.04
 // Copyright (c) 2026 VaYu Trade (www.vayutrade.com)
 //
 // Offline help desk for the VaYu Prism360 EA. The knowledge base is a
@@ -9,7 +9,7 @@
 
 import { parseKnowledgeBase, KnowledgeIndex, guessBuild, STOP } from './search.js';
 
-const APP_VERSION = '1.03';
+const APP_VERSION = '1.04';
 const WASM_DIR = new URL('./vendor/wasm/', location.href).href;
 
 const MODELS = {
@@ -116,6 +116,9 @@ async function kvSet(key, val) {
 }
 const SETTINGS_KEY = 'vpa.settings';
 const defaults = { model: 'e2b', autoLoad: true, picker: true, extracts: 8, maxOut: 1100, ctx: 8192, mode: 'ai', sources: {}, history: [] };
+const isPhone = () => window.matchMedia('(max-width: 760px)').matches;
+// On a phone's first use: the lighter model and settings.
+if (isPhone()) Object.assign(defaults, { model: 'e2b', extracts: 6, maxOut: 650, ctx: 6144 });
 let settings = { ...defaults };
 try { settings = { ...defaults, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { /* keep defaults */ }
 const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* ignore */ } };
@@ -140,12 +143,16 @@ const state = {
 
 // ---------- markdown rendering ----------
 function inline(s) {
+  // Markdown escapes such as \[W\] or TB\_DblBoxPad: show the character itself.
+  const keep = [];
+  s = String(s).replace(/\\([\\`*_{}\[\]()#+\-.!|<>~])/g, (_, c) => { keep.push(c); return `\u0000${keep.length - 1}\u0000`; });
   let t = esc(s);
   t = t.replace(/`([^`]+)`/g, (_, c) => `<code>${c}</code>`);
   t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/__([^_]+)__/g, '<strong>$1</strong>');
   t = t.replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, '$1<em>$2</em>');
   t = t.replace(/\[\s*S\s*\d+(?:\s*(?:[,;&]|and)\s*(?:and\s+)?S?\s*\d+)*\s*\]/gi, m =>
     (m.match(/\d+/g) || []).map(n => `<button class="cite" data-s="${n}" title="Show source S${n}">S${n}</button>`).join(''));
+  t = t.replace(/\u0000(\d+)\u0000/g, (_, n) => esc(keep[Number(n)]));
   return t;
 }
 function renderMarkdown(md) {
@@ -729,9 +736,10 @@ function renderSources(results, terms) {
     requestAnimationFrame(() => { if (body.scrollHeight > 230) card.append(more); else body.classList.add('open'); });
   });
   switchTab('sources');
+  $('#bbCount').textContent = results.length ? String(results.length) : '';
 }
 function flashSource(n) {
-  switchTab('sources');
+  if (isPhone()) openSheet('sources'); else switchTab('sources');
   const c = document.getElementById(`src-${n}`);
   if (!c) return;
   c.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -934,6 +942,8 @@ function copyText(t, msg) {
 }
 
 // ---------- tabs, dialogs, events ----------
+function openSheet(tab) { switchTab(tab); document.body.classList.add('sheet-open'); }
+function closeSheet() { document.body.classList.remove('sheet-open'); }
 function switchTab(name) {
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
   $('#panelSources').classList.toggle('hidden', name !== 'sources');
@@ -978,6 +988,9 @@ function wire() {
   });
   document.querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => { if (!b.disabled) setMode(b.dataset.mode); }));
   document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab)));
+  $('#bbSources').addEventListener('click', () => openSheet('sources'));
+  $('#bbBrowse').addEventListener('click', () => openSheet('browse'));
+  $('#sheetClose').addEventListener('click', closeSheet);
   $('#browseFilter').addEventListener('input', renderBrowse);
   document.querySelectorAll('dialog [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
   document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
@@ -999,6 +1012,7 @@ function wire() {
     if (e.key === '/' && !typing) { e.preventDefault(); $('#question').focus(); }
     if (e.key === ',' && !typing && (e.metaKey || !e.ctrlKey)) { if (!document.querySelector('dialog[open]')) { e.preventDefault(); openSettings(); } }
     if (e.key === 'Escape' && state.answering) state.stopRequested = true;
+    else if (e.key === 'Escape' && document.body.classList.contains('sheet-open') && !document.querySelector('dialog[open]')) closeSheet();
   });
   // Drag and drop the knowledge base anywhere.
   const dz = $('#dropZone');

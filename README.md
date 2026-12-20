@@ -1,4 +1,4 @@
-# VaYu Prism Assist v1.03
+# VaYu Prism Assist v1.04
 
 Offline help desk for the VaYu Prism360 EA, for Chrome or Safari on your Mac.
 It answers questions only from your own Prism360 knowledge base file, using an
@@ -104,6 +104,14 @@ never put the plain `.md` in the repository.
 
 **New knowledge base build:** Settings → **Load / replace…** and pick the new
 `.md`. The old one is replaced.
+
+## 3b. On a phone
+
+The same link works on a phone (Chrome on Android, Safari on iPhone with iOS 26). The
+layout switches to a phone view: the answer fills the screen and **Sources** /
+**Browse KB** open from the bar at the bottom. Use **Gemma 4 E2B** on a phone; on
+first use the phone starts with 6 extracts and 6K AI memory. Install it with
+Chrome ⋮ → **Add to Home screen**.
 
 ## 4. Which Mac, which browser
 

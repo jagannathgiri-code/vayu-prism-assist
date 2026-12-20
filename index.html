@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>VaYu Prism Assist</title>
 <meta name="description" content="Offline help desk for the VaYu Prism360 EA, answered from your own knowledge base with on-device AI. VaYu Trade.">
 <meta name="theme-color" content="#0d1015">
@@ -70,7 +70,7 @@
           <svg viewBox="0 0 24 24" width="40" height="40"><path fill="currentColor" d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V9h5.5L13 3.5zM8 13h8v1.5H8V13zm0 3h8v1.5H8V16zm0-6h3v1.5H8V10z"/></svg>
         </div>
         <h2>Load your Prism360 knowledge base</h2>
-        <p>Choose the newest <code>VaYu_Prism360_v5_&lt;build&gt;_KnowledgeBase.md</code> from your VaYuClient folder, or drop it here. It stays on this Mac and is remembered until you load a newer one.</p>
+        <p>Choose the newest <code>VaYu_Prism360_v5_&lt;build&gt;_KnowledgeBase.md</code> from your VaYuClient folder, or drop it here. It stays on this device and is remembered until you load a newer one.</p>
         <button class="primary" id="loadKbBtn2">Choose knowledge base…</button>
       </div>
       <div class="steps">
@@ -93,7 +93,11 @@
     </article>
   </section>
 
-  <aside class="side-col">
+  <aside class="side-col" id="sideCol">
+    <div class="sheet-head">
+      <span class="sheet-title">Knowledge base</span>
+      <button class="icon-btn" id="sheetClose" aria-label="Close">✕</button>
+    </div>
     <div class="tabs" role="tablist">
       <button class="tab active" data-tab="sources" id="tabSources">Sources</button>
       <button class="tab" data-tab="browse" id="tabBrowse">Browse KB</button>
@@ -108,6 +112,11 @@
     </div>
   </aside>
 </main>
+
+<nav class="bottom-bar" id="bottomBar" aria-label="Panels">
+  <button id="bbSources"><span class="bb-icon">☰</span>Sources <span class="bb-count" id="bbCount"></span></button>
+  <button id="bbBrowse"><span class="bb-icon">⌕</span>Browse KB</button>
+</nav>
 
 <footer class="foot">
   <span>VaYu Prism Assist v<span id="appVersion"></span> · answers come only from your knowledge base, so check anything critical against the EA code</span>
@@ -185,7 +194,7 @@
 
     <section>
       <h4>On-device AI model</h4>
-      <p class="muted">The model runs on this Mac's graphics chip through the browser. Download it once (internet needed only that one time), or load a model file you already have. After that it works with no internet.</p>
+      <p class="muted">The model runs on this device's graphics chip through the browser. Download it once (internet needed only that one time), or load a model file you already have. After that it works with no internet.</p>
       <div class="models" id="modelCards"></div>
       <label class="check"><input type="checkbox" id="autoLoad"> Load the AI automatically when the app opens</label>
       <div id="modelProgress" class="progress hidden"><div class="bar"><span id="modelBar"></span></div><div class="progress-text"><span id="modelProgressText"></span><button class="ghost small" id="cancelLoadBtn">Cancel</button></div></div>
