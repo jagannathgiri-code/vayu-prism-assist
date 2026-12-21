@@ -2,7 +2,7 @@
 // Keeps the app and the AI runtime available with no internet.
 // The AI model itself is kept by the LiteRT-LM model cache, not here.
 
-const VERSION = 'vpa-1.05';
+const VERSION = 'vpa-1.06';
 const RUNTIME = 'vpa-runtime-litert-0.21.0';
 const SHELL = [
   './',
@@ -11,8 +11,11 @@ const SHELL = [
   './app.js',
   './search.js',
   './manifest.webmanifest',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
+  './icons/vt-32.png',
+  './icons/vt-192.png',
+  './icons/vt-512.png',
+  './icons/vt-maskable-512.png',
+  './icons/vt-apple-180.png',
   './vendor/litert-lm.js',
 ];
 
